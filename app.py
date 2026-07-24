@@ -65,12 +65,13 @@ def create_pdf(content):
     pdf.add_page()
     pdf.set_font("Arial", size=12)
 
+    # Remove unsupported Unicode characters
+    content = content.encode("latin-1", "replace").decode("latin-1")
+
     for line in content.split("\n"):
         pdf.multi_cell(0, 10, line)
 
-    return pdf.output(dest="S").encode("latin-1")
-
-# -----------------------------
+    return pdf.output(dest="S").encode("latin-1")# -----------------------------
 # Generate Button
 # -----------------------------
 if st.sidebar.button("🚀 Generate Suggestions"):
