@@ -1,83 +1,176 @@
 import streamlit as st
-import requests
 from fpdf import FPDF
 import os
+from dotenv import load_dotenv
+from google import genai
 
-# Load API Key (from environment variable or manual paste)
-GROQ_API_KEY = os.getenv("GROQ_API_KEY")
-API_URL = "https://api.groq.com/openai/v1/chat/completions"
+load_dotenv()
 
-# Streamlit UI setup
-st.set_page_config(page_title="AI Career Guidance & Resume Builder", layout="wide")
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+
+if not GEMINI_API_KEY:
+    st.error("❌ GEMINI_API_KEY not found in .env file.")
+    st.stop()
+
+client = genai.Client(api_key=GEMINI_API_KEY)
+
+# -----------------------------
+# Streamlit UI
+# -----------------------------
+st.set_page_config(
+    page_title="AI Career Guidance & Resume Builder",
+    layout="wide"
+)
+
 st.title("💼 AI Career Guidance & Resume Builder")
-st.write("Free AI tool to suggest job paths and build resumes.")
 
-# Sidebar inputs
+st.markdown("""
+### Features
+
+✅ AI Career Guidance
+
+✅ ATS-Friendly Resume Builder
+
+✅ Personalized Job Recommendations
+
+✅ Learning Roadmap
+
+✅ Career Improvement Tips
+
+Fill your details in the sidebar and click **Generate Suggestions**.
+""")
+
+# -----------------------------
+# Sidebar
+# -----------------------------
 st.sidebar.header("📄 Enter Your Details")
+
 name = st.sidebar.text_input("Full Name")
 email = st.sidebar.text_input("Email")
 location = st.sidebar.text_input("Location")
 education = st.sidebar.text_area("Education (Degrees, Institutes, Year)")
 skills = st.sidebar.text_area("Skills (comma-separated)")
-experience = st.sidebar.text_area("Work Experience (Internships, Jobs, Projects)")
-interests = st.sidebar.text_input("Career Interests (e.g., Blockchain Developer, Data Scientist)")
+experience = st.sidebar.text_area(
+    "Work Experience (Internships, Jobs, Projects, etc.)"
+)
+interests = st.sidebar.text_input(
+    "Career Interests (e.g., Blockchain Developer, Data Scientist)"
+)
 
-# PDF function
+# -----------------------------
+# PDF Generator
+# -----------------------------
 def create_pdf(content):
     pdf = FPDF()
     pdf.add_page()
     pdf.set_font("Arial", size=12)
+
     for line in content.split("\n"):
         pdf.multi_cell(0, 10, line)
+
     return pdf.output(dest="S").encode("latin-1")
 
-# Generate suggestions
+# -----------------------------
+# Generate Button
+# -----------------------------
 if st.sidebar.button("🚀 Generate Suggestions"):
-    with st.spinner("AI is analyzing your profile..."):
+
+    if not name:
+        st.sidebar.warning("Please enter your name.")
+        st.stop()
+
+    if not education:
+        st.sidebar.warning("Please enter your education.")
+        st.stop()
+
+    if not skills:
+        st.sidebar.warning("Please enter your skills.")
+        st.stop()
+
+    with st.spinner("🤖 AI is analyzing your profile..."):
+
+        progress = st.progress(0)
+
+        progress.progress(20, text="📄 Reading your profile...")
+        progress.progress(40, text="🧠 Analyzing your skills...")
+        progress.progress(60, text="🎯 Finding career matches...")
+        progress.progress(80, text="📑 Building ATS Resume...")
+
         prompt = f"""
-        You are an AI Career Guidance and Resume Builder agent.
+You are an expert AI Career Coach, Resume Expert, ATS Analyzer and Job Recommendation Assistant.
 
-        Name: {name}
-        Email: {email}
-        Location: {location}
-        Education: {education}
-        Skills: {skills}
-        Work Experience: {experience}
-        Career Interests: {interests}
+Candidate Details
 
-        Tasks:
-        1. Suggest 5 best job roles and top hiring companies matching the user's profile and location.
-        2. Generate an ATS-friendly resume with sections: Summary, Skills, Education, Experience.
-        3. Recommend 3 online courses to improve employability.
-        4. Provide 3 tips to improve hiring chances.
-        """
+Name: {name}
+Email: {email}
+Location: {location}
+Education: {education}
+Skills: {skills}
+Work Experience: {experience}
+Career Interests: {interests}
 
-        headers = {
-            "Authorization": f"Bearer {GROQ_API_KEY}",
-            "Content-Type": "application/json"
-        }
-        payload = {
-            "model": "llama3-70b-8192",  # Free, powerful model
-            "messages": [
-                {"role": "system", "content": "You are a helpful career guidance assistant."},
-                {"role": "user", "content": prompt}
-            ]
-        }
+Your Tasks:
 
-        response = requests.post(API_URL, headers=headers, json=payload)
-        
-        if response.status_code == 200:
-            result = response.json()
-            output = result["choices"][0]["message"]["content"]
+1. Write a Career Summary (4-5 lines).
 
-            st.subheader("🔑 AI Suggestions")
-            st.write(output)
+2. Recommend Top 5 Job Roles.
 
-            pdf_file = create_pdf(output)
-            st.download_button("📥 Download as PDF", pdf_file, file_name="Career_Guide_Resume.pdf")
-        else:
-            st.error("Error: " + response.text)
+3. Recommend Top Hiring Companies.
 
+4. Generate an ATS-Friendly Resume including:
+- Professional Summary
+- Skills
+- Education
+- Experience
+- Projects
+
+5. Recommend 5 Online Courses.
+
+6. Suggest Skills To Learn Next.
+
+7. Create a 30-Day Career Roadmap.
+
+8. Give 5 Personalized Career Tips.
+
+Return your response in Markdown format with proper headings.
+"""
+
+        try:
+
+            response = client.models.generate_content(
+                model="gemini-3.5-flash",
+                contents=prompt
+            )
+
+            progress.progress(
+                100,
+                text="✅ Career Report Generated!"
+            )
+
+            output = response.text
+
+            st.success("Report Generated Successfully!")
+
+            st.subheader("📊 Career Report")
+
+            st.markdown(output)
+
+            pdf = create_pdf(output)
+
+            st.download_button(
+                "📥 Download Career Report",
+                pdf,
+                file_name="Career_Report.pdf",
+                mime="application/pdf"
+            )
+
+        except Exception as e:
+
+            st.error(f"❌ Error: {e}")
+
+# -----------------------------
 # Footer
+# -----------------------------
 st.markdown("---")
-st.caption("© 2025 AI Career Agent | Built with Streamlit and Groq")
+
+st.caption("© 2026 AI Career Guidance & Resume Builder | Powered by Google Gemini")
